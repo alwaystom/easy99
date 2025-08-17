@@ -362,7 +362,7 @@
             states: {
                 clickSquadSlot: {
                     invoke: {
-                        src: fromPromise(() => elementClickBySelector(".ut-squad-slot-view")),
+                        src: fromPromise(() => elementClickBySelector(".ut-squad-slot-view:has(.empty)")),
                         onDone: 'clickAddTotwButton',
                         onError: 'clickSquadSlot'
                     }
@@ -600,18 +600,104 @@
                 }
             }
         });
+    }
 
+    async function sbcConditionMatch(conditionName){
+        let element = null;
+        await waitForElementByText("li", conditionName,(e) => {
+            element = e;
+        })
+        if(!element.classList.contains('complete')){
+            console.log(conditionName + "条件未满足");
+            throw new Error(conditionName + "条件未满足");
+        }else{
+            console.log(conditionName + "条件满足");
+        }
+    }
 
-        //         await enterSBC("10 名 84+ 升级");
-        //         await buttonClickByContent('清除阵容')
-        //         await elementClickBySelector(".ut-squad-slot-view");
-        //         await buttonClickByContent('添加 任意 TOTS 或 TOTW')
-        //         await elementClickBySelector(".ut-image-button-control.btnAction add")
-        //         elementClickBySelector(".ut-squad-overview.ui-layout-left")
-        //         buttonClickByContent('阵容补全(优先重复)')
-        //         buttonClickByContent('确定')
-        //         buttonClickByContent('提交')
-
+    function ten85(){
+        return createMachine({
+            id: 'ten84',
+            initial: 'enterSBCTab',
+            states: {
+                enterSBCTab: {
+                    invoke: {
+                        src: fromPromise(() => enterTab('SBC')),
+                        onDone: 'enterSBC',
+                        onError: 'enterSBCTab'
+                    }
+                },
+                enterSBC: {
+                    invoke: {
+                        id: 'enterSBC',
+                        src: fromPromise(() => enterSBC("10 名 85+ 升级")),
+                        onDone: 'waitOperatable',
+                        onError: 'enterSBC'
+                    }
+                },
+                waitOperatable: {
+                    invoke: {
+                        src: fromPromise(() => waitForElementBySelector(".ut-squad-overview.ui-layout-left",()=>{})),
+                        onDone: 'repeatPlayerFill',
+                        onError: 'enterSBC'
+                    }
+                },
+                repeatPlayerFill: {
+                    invoke: {
+                        src: fromPromise(() => buttonClickByContent("重复球员填充阵容")),
+                        onDone: 'wait',
+                        onError: 'repeatPlayerFill'
+                    }
+                },
+                wait: {
+                    invoke: {
+                        src: fromPromise(() => sleep("2000")),
+                        onDone: 'checkTotwsMatch',
+                        onError: 'wait'
+                    }
+                },
+                checkTotwsMatch: {
+                    invoke: {
+                        src: fromPromise(() => sbcConditionMatch("任意 TOTS 或 TOTW: 最少 1 名球员")),
+                        onDone: 'fillSquad',
+                        onError: 'addTotw'
+                    }
+                },
+                addTotw: {
+                    invoke: {
+                        src: addTotw(),
+                        onDone: 'fillSquad',
+                        onError: 'addTotw'
+                    }
+                },
+                fillSquad: {
+                    invoke: {
+                        src: squadFillPreferRepeat(),
+                        onDone: 'submit',
+                        onError: 'fillSquad'
+                    }
+                },
+                submit: {
+                    invoke: {
+                        id: 'submit',
+                        src: fromPromise(() => sbcSubmit()),
+                        onDone: 'confirm',
+                        onError: 'submit'
+                    }
+                },
+                confirm: {
+                    invoke: {
+                        src: fromPromise(() => buttonClickByContent('领取奖励')),
+                        onDone: 'done',
+                        onError: 'confirm'
+                    }
+                },
+                done: {
+                    type: 'final',
+                    entry: () => console.log('85x10流程完成！')
+                }
+            }
+        });
     }
 
     async function openPack(packName){
@@ -729,7 +815,7 @@
                     invoke: {
                         src: fromPromise(()=>elementClickBySelector('.ut-unassigned-tile-view')),
                         onDone: 'waitSendToClub',
-                        onError: 'enterUnassigned'
+                        onError: 'done'
                     }
                 },
                 waitSendToClub: {
@@ -749,8 +835,22 @@
                 waitSendToClubEnd: {
                     invoke: {
                         src: fromPromise(() => waitForElementRemoval(".sectioned-item-list:not(.fsu-screenshot):not(.storage-duplicates)",()=>{})),
-                        onDone: 'waitSendToStorage',
+                        onDone: 'wait',
                         onError: 'sendToClub'
+                    }
+                },
+                wait: {
+                    invoke: {
+                        src: fromPromise(() => sleep(2000)),
+                        onDone: 'pageCheck2',
+                        onError: 'pageCheck2'
+                    }
+                },
+                pageCheck2: {
+                    invoke: {
+                        src: fromPromise(()=>waitForElementBySelector('.ut-unassigned-view.ui-layout-left',()=>{})),
+                        onDone:  'waitSendToStorage',
+                        onError: 'done'
                     }
                 },
                 waitSendToStorage: {
@@ -778,7 +878,7 @@
                     invoke: {
                         src: qsAll(),
                         onDone: 'done',
-                        onError: 'qsAll'
+                        onError: 'done'
                     }
                 },
                 done :{
@@ -834,7 +934,7 @@
                     invoke: {
                         src: fromPromise(()=>sendToClub()),
                         onDone: 'done',
-                        onError: 'sendToClub'
+                        onError: 'done'
                     }
                 },
                 done :{
@@ -863,6 +963,78 @@
         const rs = ratingSituation();
         const allEven = rs.every(num => opr(num));
         return allEven;
+    }
+
+    function easy99V2(){
+        return createMachine({
+            id: 'easy99V2',
+            initial: 'open50',
+            states: {
+                open50: {
+                    invoke: {
+                        src: openPackMachine("50 名球员组合包"),
+                        onDone: 'dealUnAssignedThing',
+                        onError: 'open50'
+                    }
+                },
+                dealUnAssignedThing: {
+                    invoke: {
+                        src: dealUnAssignedThing(),
+                        onDone: 'totw84',
+                        onError: 'dealUnAssignedThing'
+                    }
+                },
+                totw84: {
+                    invoke: {
+                        src: totw84(),
+                        onDone: 'openTotw84',
+                        onError: 'totw84'
+                    }
+                },
+                openTotw84: {
+                    invoke: {
+                        src: openPackMachine("84+ TOTW 1-30 球员组合包"),
+                        onDone: 'openTen85',
+                        onError: 'openTen85'
+                    }
+                },
+                openTen85: {
+                    invoke: {
+                        src: openPackMachine("10 名 85+ 稀有黄金球员组合包"),
+                        onDone: 'prepareRollback89',
+                        onError: 'openTen85'
+                    }
+                },
+                prepareRollback89: {
+                    invoke: {
+                        src: rollback89(),
+                        onDone: 'ten85',
+                        onError: 'prepareRollback89'
+                    }
+                },
+                ten85: {
+                    invoke: {
+                        src: ten85(),
+                        onDone: 'finalDealUnAssignedThing',
+                        onError: 'ten85'
+                    }
+                },
+                finalDealUnAssignedThing: {
+                    invoke: {
+                        src: dealUnAssignedThing(),
+                        onDone: 'done',
+                        onError: 'finalDealUnAssignedThing'
+                    }
+                },
+                done: {
+                    after: {
+                        3000: "open50"
+                    },
+                    entry: () => console.log('已完成一轮自动滚卡')
+                }
+            }
+        });
+
     }
 
 
@@ -962,7 +1134,7 @@
 
     }
     function start99(){
-        const machine = easy99();
+        const machine = easy99V2();
         const service = createActor(machine);
 
         // 订阅状态变化
