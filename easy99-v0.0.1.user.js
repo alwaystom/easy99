@@ -1001,22 +1001,46 @@
                 openTen85: {
                     invoke: {
                         src: openPackMachine("10 名 85+ 稀有黄金球员组合包"),
-                        onDone: 'prepareRollback89',
+                        onDone: 'ratingJudge',
                         onError: 'openTen85'
                     }
                 },
-                prepareRollback89: {
+                ratingJudge: {
+                    always: [
+                        {
+                            guard: () => ratingJudge((x)=>x>=89) > 4,
+                            target: 'rollback89ThanTen85'
+                        },
+                        {
+                            target: 'ten85ThanRollback89'
+                        }]
+                },
+                rollback89ThanTen85: {
                     invoke: {
                         src: rollback89(),
-                        onDone: 'ten85',
-                        onError: 'prepareRollback89'
+                        onDone: 'thanTen85',
+                        onError: 'rollback89ThanTen85'
                     }
                 },
-                ten85: {
+                thanTen85: {
                     invoke: {
                         src: ten85(),
                         onDone: 'finalDealUnAssignedThing',
-                        onError: 'ten85'
+                        onError: 'thanTen85'
+                    }
+                },
+                ten85ThanRollback89: {
+                    invoke: {
+                        src: ten85(),
+                        onDone: 'thanRollback89',
+                        onError: 'ten85ThanRollback89'
+                    }
+                },
+                thanRollback89: {
+                    invoke: {
+                        src: rollback89(),
+                        onDone: 'finalDealUnAssignedThing',
+                        onError: 'thanRollback89'
                     }
                 },
                 finalDealUnAssignedThing: {
